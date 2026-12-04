@@ -99,7 +99,8 @@
             <input
               id="cfg_auto_discovery_auto_update"
               type="checkbox"
-              :checked="autoUpdate"
+              :checked="autoUpdate && !usesLiveAgent(targetOs, version, instance)"
+              :disabled="usesLiveAgent(targetOs, version, instance)"
               @change="$emit('update:auto-update', $event.target.checked)"
             >
             <label for="cfg_auto_discovery_auto_update"><b>{{ trans.autoUpdate }}</b></label>
@@ -127,6 +128,7 @@
 import { computed, ref, watch } from 'vue'
 import HelpTooltip from '../../../components/HelpTooltip.vue'
 import { hasInvalidInstanceChars } from '../../../utils/instance-command.js'
+import { usesLiveAgent } from '../../../utils/agentInstall.js'
 
 const props = defineProps({
   trans: { type: Object, required: true },

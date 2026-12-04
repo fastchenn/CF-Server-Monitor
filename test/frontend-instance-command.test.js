@@ -148,7 +148,7 @@ test('uninstall command: cfsm-user mode wraps the final command for the dedicate
 test('custom install command: linux keeps the required params in order', () => {
   assert.equal(
     buildCustomInstallCommand({ host: HOST, serverId: SERVER_ID, secret: SECRET }),
-    `curl -fsSL '${RAW_BASE}/install.sh' | sh -s -- install -id=${SERVER_ID} -secret='${SECRET}' -url=${HOST}/update -auto_update=0`
+    `curl -fsSL '${HOST}/agent/install.sh' | sh -s -- install -id=${SERVER_ID} -secret='${SECRET}' -url=${HOST}/update -auto_update=0`
   )
 })
 

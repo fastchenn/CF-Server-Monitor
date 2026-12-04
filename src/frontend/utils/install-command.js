@@ -2,6 +2,7 @@
 // index.vue 只负责把响应式状态打包成参数传入，不保留任何命令拼接逻辑。
 // 这样测试断言的就是前端真正使用的命令字符串，而不是源码里的片段。
 
+import { getInstallVersion, usesLiveAgent } from './agentInstall.js'
 import {
   buildInstallInstanceFlag,
   buildUninstallScopeFlag
@@ -123,9 +124,10 @@ export function buildCustomInstallCommand({
   ua = '',
   trans = {}
 } = {}) {
-  const autoUpdateFlag = autoUpdate ? 1 : 0
   const proxy = String(ghProxy || '').trim()
-  const safeVersion = String(version || '').trim()
+  const live = usesLiveAgent(targetOs, version, instance)
+  const autoUpdateFlag = autoUpdate && !live ? 1 : 0
+  const safeVersion = getInstallVersion(targetOs, version, instance)
   const instanceFlag = buildInstallInstanceFlag(instance)
   const isDedicatedUserInstall = targetOs === 'linux' && installMode === 'cfsm-user'
   if (targetOs === 'windows') {
@@ -166,7 +168,7 @@ export function buildCustomInstallCommand({
     `-auto_update=${autoUpdateFlag}`
   )
   if (ua) params.push(`-ua=${quotePosixShellArg(ua)}`)
-  const ghUrl = buildGhRawUrl(proxy, '/huilang-me/cfsm-agent/main/install.sh')
+  const ghUrl = live ? `${host.replace(/\/$/, '')}/agent/install.sh` : buildGhRawUrl(proxy, '/huilang-me/cfsm-agent/main/install.sh')
   const installCommand = `curl -fsSL ${quotePosixShellArg(ghUrl)} | sh -s -- ${params.join(' ')}`
   if (!isDedicatedUserInstall) return installCommand
 
@@ -189,9 +191,10 @@ export function buildAutoDiscoveryInstallCommand({
   trans = {}
 } = {}) {
   const proxy = String(ghProxy || '').trim()
-  const agentVersion = String(version || '').trim()
+  const live = usesLiveAgent(targetOs, version, instance)
+  const autoUpdateFlag = autoUpdate && !live ? 1 : 0
+  const agentVersion = getInstallVersion(targetOs, version, instance)
   const instanceFlag = buildInstallInstanceFlag(instance)
-  const autoUpdateFlag = autoUpdate ? 1 : 0
   const serverName = String(name || '')
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .trim()
@@ -224,7 +227,7 @@ export function buildAutoDiscoveryInstallCommand({
   )
   if (serverName) params.push(`-name=${quotePosixShellArg(serverName)}`)
   if (ua) params.push(`-ua=${quotePosixShellArg(ua)}`)
-  const ghUrl = buildGhRawUrl(proxy, '/huilang-me/cfsm-agent/main/install.sh')
+  const ghUrl = live ? `${host.replace(/\/$/, '')}/agent/install.sh` : buildGhRawUrl(proxy, '/huilang-me/cfsm-agent/main/install.sh')
   const installCommand = `curl -fsSL ${quotePosixShellArg(ghUrl)} | sh -s -- ${params.join(' ')}`
   if (targetOs !== 'linux' || installMode !== 'cfsm-user') return installCommand
 

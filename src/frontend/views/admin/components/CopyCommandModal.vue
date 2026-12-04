@@ -109,8 +109,8 @@
         <div class="config-row">
           <span class="config-label">{{ trans.autoUpdate }}</span>
           <span class="config-value">
-            <span :class="['config-badge', autoUpdate ? 'is-enabled' : 'is-disabled']">
-              {{ autoUpdate ? trans.enabled : trans.disabled }}
+            <span :class="['config-badge', effectiveAutoUpdate ? 'is-enabled' : 'is-disabled']">
+              {{ effectiveAutoUpdate ? trans.enabled : trans.disabled }}
             </span>
           </span>
         </div>
@@ -168,6 +168,7 @@
 import { computed, ref, watch } from 'vue'
 import HelpTooltip from '../../../components/HelpTooltip.vue'
 import { hasInvalidInstanceChars } from '../../../utils/instance-command.js'
+import { usesLiveAgent } from '../../../utils/agentInstall.js'
 
 const props = defineProps({
   trans: { type: Object, required: true },
@@ -244,6 +245,8 @@ const selectedGhProxy = computed({
 
 const showCustomGhProxy = computed(() => selectedGhProxy.value === CUSTOM_GH_PROXY_VALUE)
 const instanceHasInvalidChars = computed(() => hasInvalidInstanceChars(props.installInstance))
+const effectiveAutoUpdate = computed(() => usesLiveAgent(props.targetOs, props.installVersion, props.installInstance) ? false : props.autoUpdate)
+
 const effectivePingMode = computed(() => (
   props.targetOs === 'linux' && props.installMode === 'cfsm-user'
     ? 'tcp'

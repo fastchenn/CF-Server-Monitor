@@ -42,67 +42,45 @@ jobs:
           node-version: '22'
 
       - name: 📦 Install dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Setup Go for live Agent
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/source/go.mod
+          cache-dependency-path: agent/source/go.sum
+
+      - name: Build live Agent
+        run: npm run build:agent
+
+      - name: Test Worker and dashboard
+        run: npm run test:all
 
       - name: 🏗️ Build frontend assets
         run: npm run build:frontend
 
-      - name: 📝 Create wrangler.toml
+      - name: Bind the existing D1 database
+        env:
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
         run: |
-          cat > wrangler.toml << 'WEOF'
-          name = "server-monitor-pro"
-          main = "src/index.js"
-          compatibility_date = "2024-12-01"
-          compatibility_flags = ["nodejs_compat"]
+          python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          from uuid import UUID
 
-          # 定时任务配置（UTC）
-          # - 每分钟：执行离线节点检测
-          # - 每小时：合并执行其他定时任务（每月1号数据清理、每月8号清理旧表、每天12点服务器到期检测）
-          [triggers]
-          crons = ["*/1 * * * *", "0 * * * *"]
+          db = UUID(os.environ["D1_DATABASE_ID"])
+          config = Path("wrangler.toml")
+          name = 'database_name = "server-monitor-db"'
+          contents = config.read_text()
+          assert contents.count(name) == 1
+          config.write_text(contents.replace(name, f'{name}\ndatabase_id = "{db}"'))
+          PYTHON
 
-          [assets]
-          directory = "./dist"
-          binding = "ASSETS"
-
-          [[d1_databases]]
-          binding = "DB"
-          database_name = "server-monitor-db"
-          database_id = "D1_PLACEHOLDER"
-
-          # Durable Objects：实时指标广播中心
-          [[durable_objects.bindings]]
-          name = "METRICS_BROADCASTER"
-          class_name = "MetricsBroadcaster"
-
-          [[migrations]]
-          tag = "v1"
-          new_sqlite_classes = ["MetricsBroadcaster"]
-
-          [vars]
-          API_SECRET = "SECRET_PLACEHOLDER"
-          API_USER_NAME = "USER_NAME_PLACEHOLDER"
-          CORS_ALLOWED_ORIGINS = "CORS_ORIGINS_PLACEHOLDER"
-          WEOF
-
-          # 替换占位符
-          sed -i "s|D1_PLACEHOLDER|${{ secrets.D1_DATABASE_ID }}|g" wrangler.toml
-          sed -i "s|SECRET_PLACEHOLDER|${{ secrets.API_SECRET }}|g" wrangler.toml
-          sed -i "s|USER_NAME_PLACEHOLDER|${{ secrets.API_USER_NAME }}|g" wrangler.toml
-          sed -i "s|CORS_ORIGINS_PLACEHOLDER|${{ secrets.CORS_ALLOWED_ORIGINS }}|g" wrangler.toml
-
-          echo "✅ wrangler.toml 已生成"
-
-      # wrangler v4 的 `deploy` 会自动根据 wrangler.toml 中的 [[durable_objects.bindings]]
-      # 声明创建 DO namespace（幂等：已存在则跳过），无需单独命令。
-      # 前提：MetricsBroadcaster 类必须从 index.js 导出（已通过 src/index.js 实现）。
-      - name: 🚀 Deploy to Cloudflare Workers
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CF_API_TOKEN }}
-          accountId: ${{ secrets.CF_ACCOUNT_ID }}
-          wranglerVersion: '4'
-          command: deploy
+      - name: Deploy to the existing Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: npx --no-install wrangler deploy
 
       - name: ✅ Deployment Success
         if: success()

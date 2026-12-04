@@ -635,6 +635,7 @@ import {
   buildCustomInstallCommand,
   buildUninstallCommand
 } from '../../utils/install-command.js'
+import { getDefaultAgentVersion } from '../../utils/agentInstall.js'
 import { normalizeLanguagePreference, normalizeNotificationLanguagePreference, t, useTranslation } from '../../utils/i18n'
 import { PING_NODE_FIELDS, validatePingNode } from '../../utils/pingNode.js'
 import { normalizeDisplayMode, resolveDisplayMode } from '../../utils/displayMode.js'
@@ -1213,7 +1214,7 @@ const currentServerName = ref('')
 const targetOs = ref('linux')
 const installMode = ref('current-user')
 const installGhProxy = ref('')
-const installVersion = ref('')
+const installVersion = ref(getDefaultAgentVersion('linux'))
 const installInstance = ref('')
 const collectInterval = ref(0)
 const reportInterval = ref(60)
@@ -1239,11 +1240,22 @@ const showAutoDiscoveryModal = ref(false)
 const autoDiscoveryTargetOs = ref('linux')
 const autoDiscoveryInstallMode = ref('current-user')
 const autoDiscoveryName = ref('')
+const autoDiscoveryVersion = ref(getDefaultAgentVersion('linux'))
 const autoDiscoveryInstance = ref('')
-const autoDiscoveryVersion = ref('')
 const autoDiscoveryAutoUpdate = ref(false)
 const autoDiscoveryGhProxy = ref('')
 const autoDiscoveryCopied = ref(false)
+
+for (const [os, instance, version] of [
+  [targetOs, installInstance, installVersion],
+  [autoDiscoveryTargetOs, autoDiscoveryInstance, autoDiscoveryVersion]
+]) {
+  watch([os, instance], ([nextOs, nextInstance], [prevOs, prevInstance]) => {
+    if (version.value === getDefaultAgentVersion(prevOs, prevInstance)) {
+      version.value = getDefaultAgentVersion(nextOs, nextInstance)
+    }
+  })
+}
 
 const isWssReportEnabled = computed(() => settings.value.wss_report_enabled === true)
 const getEffectiveConnectionMode = (value) => {
@@ -1922,7 +1934,7 @@ const copyCmd = (serverId) => {
   targetOs.value = 'linux'
   installMode.value = 'current-user'
   installGhProxy.value = ''
-  installVersion.value = ''
+  installVersion.value = getDefaultAgentVersion('linux')
   installInstance.value = ''
   collectInterval.value = server?.collect_interval ?? 0
   reportInterval.value = server?.report_interval || 60
